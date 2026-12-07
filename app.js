@@ -216,6 +216,8 @@ function resetCardVisuals(card) {
     el.classList.remove('up', 'down');
   }
   card.querySelector('.range').hidden = true;
+  const volEl = card.querySelector('[data-quote-vol]');
+  if (volEl) volEl.textContent = '—';
   const spikeEl = card.querySelector('[data-spike]');
   if (spikeEl) {
     spikeEl.hidden = true;
@@ -349,6 +351,19 @@ function formatQuote(n) {
   return money(n) + ' USDT';
 }
 
+function formatQuoteCompact(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return '—';
+  let x = v;
+  let unit = '';
+  if (v >= 1e9) { x = v / 1e9; unit = 'B'; }
+  else if (v >= 1e6) { x = v / 1e6; unit = 'M'; }
+  else if (v >= 1e3) { x = v / 1e3; unit = 'K'; }
+  else return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const digits = x >= 100 ? 0 : x >= 10 ? 1 : 2;
+  return x.toLocaleString('en-US', { maximumFractionDigits: digits }) + unit;
+}
+
 function formatTime(ts) {
   return new Intl.DateTimeFormat('zh-Hant-HK', {
     timeZone: TZ,
@@ -416,6 +431,11 @@ function applyTickers(tickers, { fromCache = false, updatedAt } = {}) {
       card.querySelector('[data-high]').textContent = moneyRange(high);
       const pos = Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
       card.querySelector('[data-range-pos]').style.left = pos + '%';
+    }
+    const volEl = card.querySelector('[data-quote-vol]');
+    if (volEl) {
+      const qv = Number(t.quoteVolume);
+      volEl.textContent = qv > 0 ? formatQuoteCompact(qv) : '—';
     }
   }
 
@@ -622,6 +642,7 @@ async function refreshWeekChanges(symbols) {
 const SPARK_W = 240;
 const SPARK_H = 100;
 const SPARK_PAD_Y = 10;
+const SPARK_VOL_H = 22;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SWING_BARS = 2;
 const CLUSTER_PCT = 0.002;
@@ -764,11 +785,12 @@ function visiblePriceRange(closes, sr, fvg, extra) {
   return { min, max };
 }
 
-function priceY(price, min, max) {
+function priceY(price, min, max, bottom = SPARK_H) {
   const span = max - min;
+  const usable = bottom - SPARK_PAD_Y * 2;
   return span === 0
-    ? SPARK_H / 2
-    : SPARK_PAD_Y + (1 - (price - min) / span) * (SPARK_H - SPARK_PAD_Y * 2);
+    ? SPARK_PAD_Y + usable / 2
+    : SPARK_PAD_Y + (1 - (price - min) / span) * usable;
 }
 
 function timeX(time, times) {
@@ -787,10 +809,10 @@ function svgEl(name, attrs) {
   return el;
 }
 
-function nudgeTags(placed) {
+function nudgeTags(placed, bottom = SPARK_H) {
   const gap = 7;
   const lo = 4;
-  const hi = SPARK_H - 4;
+  const hi = bottom - 4;
   placed.sort((a, b) => a.y - b.y);
   for (let i = 1; i < placed.length; i++) {
     if (placed[i].y - placed[i - 1].y < gap) placed[i].y = placed[i - 1].y + gap;
@@ -856,16 +878,20 @@ function paintSpark(symbol) {
   svg.setAttribute('viewBox', '0 0 ' + SPARK_W + ' ' + SPARK_H);
   svg.setAttribute('preserveAspectRatio', 'none');
 
+  const vols = Array.isArray(spark.volumes) ? spark.volumes : [];
+  const hasVol = vols.length === closes.length && vols.some((v) => v > 0);
+  const priceBottom = hasVol ? SPARK_H - SPARK_VOL_H : SPARK_H;
+
   const lastI = closes.length - 1;
-  const points = closes.map((c, i) => [ (i / lastI) * SPARK_W, priceY(c, min, max) ]);
+  const points = closes.map((c, i) => [ (i / lastI) * SPARK_W, priceY(c, min, max, priceBottom) ]);
   const lineD = smoothLine(points);
   const end = points[points.length - 1];
-  const fillD = lineD + ' L' + end[0].toFixed(2) + ' ' + SPARK_H + ' L0 ' + SPARK_H + ' Z';
+  const fillD = lineD + ' L' + end[0].toFixed(2) + ' ' + priceBottom + ' L0 ' + priceBottom + ' Z';
 
   for (const f of fvgVis) {
     const x = timeX(f.start, times);
-    const y = priceY(f.top, min, max);
-    const h = Math.max(0.8, priceY(f.bot, min, max) - y);
+    const y = priceY(f.top, min, max, priceBottom);
+    const h = Math.max(0.8, priceY(f.bot, min, max, priceBottom) - y);
     svg.append(svgEl('rect', {
       class: 'spark-fvg ' + f.kind,
       x: x.toFixed(2),
@@ -875,13 +901,15 @@ function paintSpark(symbol) {
     }));
   }
 
+  if (hasVol) paintVolumeBars(svg, vols, lastI);
+
   svg.append(
     svgEl('path', { class: 'spark-fill', d: fillD }),
     svgEl('path', { class: 'spark-line', d: lineD }),
   );
 
   for (const l of srVis) {
-    const y = priceY(l.price, min, max);
+    const y = priceY(l.price, min, max, priceBottom);
     svg.append(svgEl('line', {
       class: 'spark-sr ' + l.side,
       x1: '0',
@@ -892,7 +920,7 @@ function paintSpark(symbol) {
   }
 
   if (costVis) {
-    const y = priceY(cost, min, max);
+    const y = priceY(cost, min, max, priceBottom);
     svg.append(svgEl('line', {
       class: 'spark-sr cost',
       x1: '0',
@@ -904,14 +932,42 @@ function paintSpark(symbol) {
   syncCostTone(symbol);
 
   if (!tags) return;
-  const tagItems = srVis.map((l) => ({ price: l.price, side: l.side, y: priceY(l.price, min, max) }));
+  const tagItems = srVis.map((l) => ({ price: l.price, side: l.side, y: priceY(l.price, min, max, priceBottom) }));
   if (!tagItems.length) return;
-  for (const l of nudgeTags(tagItems)) {
+  for (const l of nudgeTags(tagItems, priceBottom)) {
     const tag = document.createElement('span');
     tag.className = 'level-tag ' + l.side;
     tag.textContent = moneyPrice(l.price);
     tag.style.top = ((l.y / SPARK_H) * 100).toFixed(2) + '%';
     tags.append(tag);
+  }
+}
+
+function paintVolumeBars(svg, volumes, lastI) {
+  const peak = Math.max(...volumes);
+  if (!(peak > 0) || lastI < 1) return;
+  const completed = volumes.slice(0, -1).filter((v) => v > 0);
+  const threshold = percentile(completed.length ? completed : volumes, SPIKE_P);
+  const slot = SPARK_W / lastI;
+  const barW = Math.max(0.55, slot * 0.62);
+  const maxH = SPARK_VOL_H - 2;
+  const last = volumes.length - 1;
+  for (let i = 0; i < volumes.length; i++) {
+    const v = volumes[i];
+    if (!(v > 0)) continue;
+    const h = Math.max(0.6, (v / peak) * maxH);
+    const cx = (i / lastI) * SPARK_W;
+    const x = Math.min(SPARK_W - barW, Math.max(0, cx - barW / 2));
+    const cls = ['spark-vol'];
+    if (i === last) cls.push('latest');
+    if (threshold > 0 && v >= threshold) cls.push('spike');
+    svg.append(svgEl('rect', {
+      class: cls.join(' '),
+      x: x.toFixed(2),
+      y: (SPARK_H - 1 - h).toFixed(2),
+      width: barW.toFixed(2),
+      height: h.toFixed(2),
+    }));
   }
 }
 
@@ -946,13 +1002,16 @@ async function fetchSparkline(symbol) {
   const rows = await res.json();
   const closes = [];
   const times = [];
+  const volumes = [];
   for (const row of rows) {
     const close = Number(row[4]);
     if (!Number.isFinite(close)) continue;
+    const quoteVol = Number(row[7]);
     closes.push(close);
     times.push(row[0]);
+    volumes.push(Number.isFinite(quoteVol) && quoteVol > 0 ? quoteVol : 0);
   }
-  const entry = { closes, times, at: Date.now() };
+  const entry = { closes, times, volumes, at: Date.now() };
   sparkCache[symbol] = entry;
   return entry;
 }
@@ -1765,7 +1824,7 @@ if ('serviceWorker' in navigator) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=41').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=42').catch(() => {});
 }
 
 SYMBOLS.forEach((symbol, i) => {

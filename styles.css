@@ -153,6 +153,22 @@ h1 {
   opacity: .08;
 }
 
+.spark-vol {
+  fill: rgba(244, 241, 234, .2);
+  stroke: none;
+}
+.spark-vol.latest {
+  fill: rgba(244, 241, 234, .4);
+}
+.spark-vol.spike {
+  fill: var(--up);
+  fill-opacity: .55;
+}
+.spark-vol.spike.latest {
+  fill: var(--up);
+  fill-opacity: .82;
+}
+
 .spark-fvg {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -407,11 +423,20 @@ h2, .coin-name { font-size: 16px; font-weight: 600; display: block; white-space:
 .range-labels {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   color: var(--muted);
   font-size: 12px;
   margin-bottom: 8px;
 }
 .range-labels b { color: var(--text); font-weight: 550; }
+.range-vol {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 .range-track {
   height: 4px;
