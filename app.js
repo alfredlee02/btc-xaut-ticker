@@ -880,7 +880,7 @@ function paintSpark(symbol) {
 
   const vols = Array.isArray(spark.volumes) ? spark.volumes : [];
   const hasVol = vols.length === closes.length && vols.some((v) => v > 0);
-  const priceBottom = hasVol ? SPARK_H - SPARK_VOL_H : SPARK_H;
+  const priceBottom = SPARK_H;
 
   const lastI = closes.length - 1;
   const points = closes.map((c, i) => [ (i / lastI) * SPARK_W, priceY(c, min, max, priceBottom) ]);
@@ -901,12 +901,9 @@ function paintSpark(symbol) {
     }));
   }
 
+  svg.append(svgEl('path', { class: 'spark-fill', d: fillD }));
   if (hasVol) paintVolumeBars(svg, vols, spark.opens, closes, lastI);
-
-  svg.append(
-    svgEl('path', { class: 'spark-fill', d: fillD }),
-    svgEl('path', { class: 'spark-line', d: lineD }),
-  );
+  svg.append(svgEl('path', { class: 'spark-line', d: lineD }));
 
   for (const l of srVis) {
     const y = priceY(l.price, min, max, priceBottom);
@@ -1830,7 +1827,7 @@ if ('serviceWorker' in navigator) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=43').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=44').catch(() => {});
 }
 
 SYMBOLS.forEach((symbol, i) => {
