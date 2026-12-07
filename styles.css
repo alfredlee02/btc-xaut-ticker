@@ -154,20 +154,13 @@ h1 {
 }
 
 .spark-vol {
-  fill: rgba(244, 241, 234, .2);
   stroke: none;
 }
-.spark-vol.latest {
-  fill: rgba(244, 241, 234, .4);
-}
-.spark-vol.spike {
-  fill: var(--up);
-  fill-opacity: .55;
-}
-.spark-vol.spike.latest {
-  fill: var(--up);
-  fill-opacity: .82;
-}
+.spark-vol.up { fill: var(--up); fill-opacity: .28; }
+.spark-vol.down { fill: var(--down); fill-opacity: .28; }
+.spark-vol.latest { fill-opacity: .45; }
+.spark-vol.spike { fill-opacity: .62; }
+.spark-vol.spike.latest { fill-opacity: .85; }
 
 .spark-fvg {
   stroke-width: 1;

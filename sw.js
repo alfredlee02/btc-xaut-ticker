@@ -1,9 +1,9 @@
-const CACHE = 'btc-xaut-quote-v42';
+const CACHE = 'btc-xaut-quote-v43';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=42',
-  './app.js?v=42',
+  './styles.css?v=43',
+  './app.js?v=43',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

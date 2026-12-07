@@ -901,7 +901,7 @@ function paintSpark(symbol) {
     }));
   }
 
-  if (hasVol) paintVolumeBars(svg, vols, lastI);
+  if (hasVol) paintVolumeBars(svg, vols, spark.opens, closes, lastI);
 
   svg.append(
     svgEl('path', { class: 'spark-fill', d: fillD }),
@@ -943,7 +943,7 @@ function paintSpark(symbol) {
   }
 }
 
-function paintVolumeBars(svg, volumes, lastI) {
+function paintVolumeBars(svg, volumes, opens, closes, lastI) {
   const peak = Math.max(...volumes);
   if (!(peak > 0) || lastI < 1) return;
   const completed = volumes.slice(0, -1).filter((v) => v > 0);
@@ -958,7 +958,10 @@ function paintVolumeBars(svg, volumes, lastI) {
     const h = Math.max(0.6, (v / peak) * maxH);
     const cx = (i / lastI) * SPARK_W;
     const x = Math.min(SPARK_W - barW, Math.max(0, cx - barW / 2));
-    const cls = ['spark-vol'];
+    const open = Array.isArray(opens) ? Number(opens[i]) : NaN;
+    const close = Number(closes[i]);
+    const up = !(Number.isFinite(open) && Number.isFinite(close) && close < open);
+    const cls = ['spark-vol', up ? 'up' : 'down'];
     if (i === last) cls.push('latest');
     if (threshold > 0 && v >= threshold) cls.push('spike');
     svg.append(svgEl('rect', {
@@ -1003,15 +1006,18 @@ async function fetchSparkline(symbol) {
   const closes = [];
   const times = [];
   const volumes = [];
+  const opens = [];
   for (const row of rows) {
     const close = Number(row[4]);
     if (!Number.isFinite(close)) continue;
+    const open = Number(row[1]);
     const quoteVol = Number(row[7]);
     closes.push(close);
     times.push(row[0]);
     volumes.push(Number.isFinite(quoteVol) && quoteVol > 0 ? quoteVol : 0);
+    opens.push(Number.isFinite(open) ? open : close);
   }
-  const entry = { closes, times, volumes, at: Date.now() };
+  const entry = { closes, times, volumes, opens, at: Date.now() };
   sparkCache[symbol] = entry;
   return entry;
 }
@@ -1824,7 +1830,7 @@ if ('serviceWorker' in navigator) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=42').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=43').catch(() => {});
 }
 
 SYMBOLS.forEach((symbol, i) => {
