@@ -403,6 +403,10 @@ h2, .coin-name { font-size: 16px; font-weight: 600; display: block; white-space:
   white-space: nowrap;
 }
 
+@media (max-width: 413px) {
+  .periods { gap: 2px; }
+}
+
 .period em {
   font-style: normal;
   margin-right: 4px;

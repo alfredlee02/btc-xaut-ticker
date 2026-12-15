@@ -209,7 +209,7 @@ function resetCardVisuals(card) {
   changeBox.className = 'change';
   card.querySelector('[data-change-amt]').textContent = '—';
   card.querySelector('[data-change-pct]').textContent = '—';
-  for (const key of ['1h', '4h', '7d']) {
+  for (const key of ['1h', '4h', '7d', '14d']) {
     const el = card.querySelector('[data-chg-' + key + ']');
     if (!el) continue;
     el.querySelector('b').textContent = '—';
@@ -608,7 +608,7 @@ function applyHourChanges(symbol, candles) {
 async function fetchHourly(symbol) {
   const cached = hourCache[symbol];
   if (cached && Date.now() - cached.at < WEEK_TTL) return cached;
-  const url = 'https://api.binance.com/api/v3/klines?symbol=' + symbol + '&interval=1h&limit=169';
+  const url = 'https://api.binance.com/api/v3/klines?symbol=' + symbol + '&interval=1h&limit=337';
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const candles = parseHourCandles(await res.json());
@@ -620,7 +620,13 @@ async function fetchHourly(symbol) {
     if (c.openTime <= target) ago = c;
     else break;
   }
-  const entry = { pct: changePct(last.close, ago.close), candles, at: Date.now() };
+  const target14 = Date.now() - 2 * WEEK_MS;
+  let ago14 = null;
+  for (const c of candles) {
+    if (c.openTime <= target14) ago14 = c;
+    else break;
+  }
+  const entry = { pct: changePct(last.close, ago.close), pct14: ago14 ? changePct(last.close, ago14.close) : null, candles, at: Date.now() };
   hourCache[symbol] = entry;
   return entry;
 }
@@ -632,9 +638,10 @@ async function refreshWeekChanges(symbols) {
       console.warn(results[i].reason);
       return;
     }
-    const { pct, candles } = results[i].value;
+    const { pct, pct14, candles } = results[i].value;
     applyPeriod(symbol, '7d', pct);
-    hourState[symbol] = candles;
+    applyPeriod(symbol, '14d', pct14);
+    hourState[symbol] = candles.slice(-169);
     paintSpark(symbol);
   });
 }
@@ -1827,7 +1834,7 @@ if ('serviceWorker' in navigator) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=45').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=46').catch(() => {});
 }
 
 SYMBOLS.forEach((symbol, i) => {
