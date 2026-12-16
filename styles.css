@@ -54,6 +54,14 @@ h1 {
   letter-spacing: .02em;
 }
 
+h1 .ver {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: .02em;
+  margin-left: 2px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

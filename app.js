@@ -1834,7 +1834,7 @@ if ('serviceWorker' in navigator) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=46').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=47').catch(() => {});
 }
 
 SYMBOLS.forEach((symbol, i) => {
